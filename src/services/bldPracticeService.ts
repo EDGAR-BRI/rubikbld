@@ -10,6 +10,7 @@ export interface PracticePairItem {
   pieceType: 'edge' | 'corner'
   word?: string // Palabra mnemotécnica registrada por el usuario
   image?: string // Imagen mnemotécnica en base64/dataURL
+  audio?: string // Audio personalizado en base64/dataURL
 }
 
 export interface PracticeSolve {
@@ -120,6 +121,7 @@ async function enrichPairs(
       pieceType,
       word: pairData?.word || '',
       image: pairData?.image || '',
+      audio: pairData?.audio || '',
     })
   }
 

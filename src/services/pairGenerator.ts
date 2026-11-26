@@ -148,6 +148,7 @@ export function mergeWithExistingPairs(
       secondLetter: gen.secondLetter,
       word: '',
       image: undefined,
+      audio: undefined,
       notes: '',
       isArchived: false,
       createdAt: now,

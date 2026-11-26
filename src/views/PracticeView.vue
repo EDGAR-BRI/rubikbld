@@ -13,7 +13,8 @@ import {
   type PracticeSolve,
 } from '@/services/bldPracticeService'
 import { splitPair } from '@/models/cube'
-import { showConfirm } from '@/utils/alerts'
+import { showConfirm, showSuccessToast, showInfoToast } from '@/utils/alerts'
+import { playPairAudio, stopPairAudio } from '@/services/audioService'
 
 const schemeStore = useSchemeStore()
 const settingsStore = useSettingsStore()
@@ -189,6 +190,7 @@ interface EvaluationItem {
   expectedPair: string
   expectedLetters: string[]
   expectedWord?: string
+  expectedAudio?: string
   typedPair?: string
   isCorrect: boolean
   pieceType: 'edge' | 'corner'
@@ -217,6 +219,7 @@ const evaluation = computed(() => {
       expectedPair: exp.pair,
       expectedLetters: exp.letters,
       expectedWord: exp.word,
+      expectedAudio: exp.audio,
       typedPair: typed,
       isCorrect,
       pieceType: exp.pieceType,
@@ -251,9 +254,21 @@ onMounted(async () => {
   await loadNewScramble()
 })
 
+async function toggleAutoPlayAudio() {
+  const next = !settingsStore.autoPlayAudio
+  await settingsStore.setAutoPlayAudio(next)
+  if (!next) {
+    stopPairAudio()
+    showInfoToast('Audio automático desactivado', 'Solo sonará al pulsar el botón de altavoz')
+  } else {
+    showSuccessToast('Audio automático activado', 'El audio sonará al abrir cada tarjeta')
+  }
+}
+
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeyDown)
   stopTimer()
+  stopPairAudio()
 })
 
 watch(() => schemeStore.currentScheme, () => {
@@ -434,38 +449,55 @@ watch(() => schemeStore.currentScheme, () => {
               <h2 class="text-sm font-bold text-white uppercase tracking-wider">Trazado de Memorización</h2>
             </div>
 
-            <!-- Filtros Todo / Aristas / Esquinas (Adaptativo en móvil) -->
-            <div class="w-full sm:w-auto grid grid-cols-3 sm:flex items-center gap-1 bg-dark-950 p-1 rounded-xl border border-dark-800 text-xs">
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end flex-wrap">
               <button
                 type="button"
                 :class="[
-                  'py-1.5 sm:px-2.5 rounded-lg font-semibold transition-colors text-center truncate',
-                  targetFilter === 'all' ? 'bg-green-600 text-white' : 'text-slate-400 hover:text-white',
+                  'text-xs flex items-center justify-center gap-1 font-medium px-2.5 py-1.5 rounded-xl active:scale-95 transition-all border shrink-0',
+                  settingsStore.autoPlayAudio
+                    ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20'
+                    : 'text-slate-400 bg-dark-950 border-dark-800 hover:text-slate-200 hover:bg-dark-800',
                 ]"
-                @click="targetFilter = 'all'"
+                :title="settingsStore.autoPlayAudio ? 'Audio automático activado (Clic para desactivar)' : 'Audio automático desactivado (Clic para activar)'"
+                @click="toggleAutoPlayAudio"
               >
-                Todo
+                <AppIcon :name="settingsStore.autoPlayAudio ? 'lucide:volume-2' : 'lucide:volume-x'" :size="14" />
+                <span>{{ settingsStore.autoPlayAudio ? 'Audio: Auto' : 'Audio: Off' }}</span>
               </button>
-              <button
-                type="button"
-                :class="[
-                  'py-1.5 sm:px-2.5 rounded-lg font-semibold transition-colors text-center truncate',
-                  targetFilter === 'edges' ? 'bg-green-600 text-white' : 'text-slate-400 hover:text-white',
-                ]"
-                @click="targetFilter = 'edges'"
-              >
-                Aristas ({{ solve?.edgePairs.length || 0 }})
-              </button>
-              <button
-                type="button"
-                :class="[
-                  'py-1.5 sm:px-2.5 rounded-lg font-semibold transition-colors text-center truncate',
-                  targetFilter === 'corners' ? 'bg-green-600 text-white' : 'text-slate-400 hover:text-white',
-                ]"
-                @click="targetFilter = 'corners'"
-              >
-                Esquinas ({{ solve?.cornerPairs.length || 0 }})
-              </button>
+
+              <!-- Filtros Todo / Aristas / Esquinas (Adaptativo en móvil) -->
+              <div class="flex-1 sm:flex-none grid grid-cols-3 sm:flex items-center gap-1 bg-dark-950 p-1 rounded-xl border border-dark-800 text-xs">
+                <button
+                  type="button"
+                  :class="[
+                    'py-1.5 sm:px-2.5 rounded-lg font-semibold transition-colors text-center truncate',
+                    targetFilter === 'all' ? 'bg-green-600 text-white' : 'text-slate-400 hover:text-white',
+                  ]"
+                  @click="targetFilter = 'all'"
+                >
+                  Todo
+                </button>
+                <button
+                  type="button"
+                  :class="[
+                    'py-1.5 sm:px-2.5 rounded-lg font-semibold transition-colors text-center truncate',
+                    targetFilter === 'edges' ? 'bg-green-600 text-white' : 'text-slate-400 hover:text-white',
+                  ]"
+                  @click="targetFilter = 'edges'"
+                >
+                  Aristas ({{ solve?.edgePairs.length || 0 }})
+                </button>
+                <button
+                  type="button"
+                  :class="[
+                    'py-1.5 sm:px-2.5 rounded-lg font-semibold transition-colors text-center truncate',
+                    targetFilter === 'corners' ? 'bg-green-600 text-white' : 'text-slate-400 hover:text-white',
+                  ]"
+                  @click="targetFilter = 'corners'"
+                >
+                  Esquinas ({{ solve?.cornerPairs.length || 0 }})
+                </button>
+              </div>
             </div>
           </div>
 
@@ -491,16 +523,28 @@ watch(() => schemeStore.currentScheme, () => {
               <div
                 v-for="(item, idx) in displayedPairs"
                 :key="`${item.pieceType}-${item.pair}-${idx}`"
-                class="bg-dark-950/80 border border-dark-800 rounded-xl p-2.5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-sm"
+                class="bg-dark-950/80 border border-dark-800 rounded-xl p-2.5 flex flex-col justify-between hover:border-slate-700 transition-all shadow-sm cursor-pointer active:scale-[0.98]"
+                @click="playPairAudio({ pair: item.pair, word: item.word, audio: item.audio }, { fallbackToPairLetters: true })"
               >
-                <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center justify-between mb-1.5 gap-1">
                   <span class="text-[10px] font-mono text-slate-400 font-bold">#{{ idx + 1 }}</span>
-                  <span
-                    class="text-[9px] uppercase px-1.5 py-0.5 rounded font-extrabold"
-                    :class="item.pieceType === 'edge' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'"
-                  >
-                    {{ item.pieceType === 'edge' ? 'Arista' : 'Esquina' }}
-                  </span>
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      class="p-1 text-slate-400 hover:text-emerald-300 rounded-md hover:bg-dark-800 transition-colors"
+                      title="Escuchar audio del par"
+                      aria-label="Escuchar audio del par"
+                      @click.stop="playPairAudio({ pair: item.pair, word: item.word, audio: item.audio }, { fallbackToPairLetters: true })"
+                    >
+                      <AppIcon name="lucide:volume-2" :size="13" />
+                    </button>
+                    <span
+                      class="text-[9px] uppercase px-1.5 py-0.5 rounded font-extrabold"
+                      :class="item.pieceType === 'edge' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-purple-500/20 text-purple-300'"
+                    >
+                      {{ item.pieceType === 'edge' ? 'Arista' : 'Esquina' }}
+                    </span>
+                  </div>
                 </div>
 
                 <!-- Par de letras -->
@@ -662,12 +706,28 @@ watch(() => schemeStore.currentScheme, () => {
           <div class="space-y-2">
             <div class="flex items-center justify-between flex-wrap gap-1.5">
               <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Comparativa de Pares</h4>
-              <span
-                class="text-[10px] font-bold px-2 py-0.5 rounded-md"
-                :class="settingsStore.bldMemoOrder === 'corners_first' ? 'bg-purple-950 text-purple-300 border border-purple-800/60' : 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'"
-              >
-                <span class="hidden sm:inline">Evaluado en orden: </span>{{ settingsStore.bldMemoOrder === 'corners_first' ? 'Esquinas → Aristas' : 'Aristas → Esquinas' }}
-              </span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  :class="[
+                    'text-[11px] flex items-center justify-center gap-1 font-medium px-2 py-1 rounded-lg active:scale-95 transition-all border',
+                    settingsStore.autoPlayAudio
+                      ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20'
+                      : 'text-slate-400 bg-dark-950 border-dark-800 hover:text-slate-200 hover:bg-dark-800',
+                  ]"
+                  :title="settingsStore.autoPlayAudio ? 'Audio automático activado (Clic para desactivar)' : 'Audio automático desactivado (Clic para activar)'"
+                  @click="toggleAutoPlayAudio"
+                >
+                  <AppIcon :name="settingsStore.autoPlayAudio ? 'lucide:volume-2' : 'lucide:volume-x'" :size="13" />
+                  <span>{{ settingsStore.autoPlayAudio ? 'Audio: Auto' : 'Audio: Off' }}</span>
+                </button>
+                <span
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-md"
+                  :class="settingsStore.bldMemoOrder === 'corners_first' ? 'bg-purple-950 text-purple-300 border border-purple-800/60' : 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'"
+                >
+                  <span class="hidden sm:inline">Evaluado en orden: </span>{{ settingsStore.bldMemoOrder === 'corners_first' ? 'Esquinas → Aristas' : 'Aristas → Esquinas' }}
+                </span>
+              </div>
             </div>
             <div class="space-y-2 max-h-[360px] overflow-y-auto pr-1">
               <div
@@ -686,6 +746,15 @@ watch(() => schemeStore.currentScheme, () => {
                     <div class="flex items-center gap-1.5 sm:gap-2">
                       <span class="font-mono font-black text-sm sm:text-base tracking-wider shrink-0">{{ item.expectedPair }}</span>
                       <span v-if="item.expectedWord" class="text-xs text-slate-400 truncate">({{ item.expectedWord }})</span>
+                      <button
+                        type="button"
+                        class="p-1 text-slate-400 hover:text-emerald-300 rounded-md hover:bg-dark-800/80 transition-colors shrink-0"
+                        title="Escuchar audio del par"
+                        aria-label="Escuchar audio del par"
+                        @click="playPairAudio({ pair: item.expectedPair, word: item.expectedWord, audio: item.expectedAudio }, { fallbackToPairLetters: true })"
+                      >
+                        <AppIcon name="lucide:volume-2" :size="14" />
+                      </button>
                     </div>
                     <span class="text-[10px] text-slate-500 uppercase">{{ item.pieceType === 'edge' ? 'Arista' : 'Esquina' }}</span>
                   </div>

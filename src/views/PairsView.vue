@@ -8,6 +8,7 @@ import {
   normalizeRelaxedText,
 } from '@/services/pairSearch'
 import { showConfirm, showSuccessToast } from '@/utils/alerts'
+import { playPairAudio } from '@/services/audioService'
 import AppHeader from '@/components/ui/AppHeader.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -845,6 +846,15 @@ function onListScroll(event: Event) {
                   </span>
 
                   <span
+                    v-if="item.audio"
+                    class="px-1.5 py-0.5 rounded text-[10px] font-semibold border bg-emerald-500/10 border-emerald-500/30 text-emerald-400 flex items-center gap-1 shrink-0"
+                    title="Tiene audio propio configurado"
+                  >
+                    <AppIcon name="lucide:volume-2" :size="10" />
+                    <span>Audio</span>
+                  </span>
+
+                  <span
                     v-if="pairsStore.isPairOutsideScheme(item.id)"
                     class="px-1.5 py-0.5 rounded text-[10px] font-semibold border bg-rose-500/10 border-rose-500/30 text-rose-400 flex items-center gap-1"
                   >
@@ -858,13 +868,25 @@ function onListScroll(event: Event) {
               </div>
             </div>
 
-            <!-- Botón editar o indicador de selección -->
-            <div class="text-slate-400 p-2 hover:text-white shrink-0">
-              <AppIcon
-                :name="isSelectMode ? (selectedPairIds.has(item.id) ? 'lucide:check-circle-2' : 'lucide:circle') : 'lucide:chevron-right'"
-                :size="18"
-                :class-name="isSelectMode && selectedPairIds.has(item.id) ? 'text-green-400' : ''"
-              />
+            <!-- Botón de audio, editar o indicador de selección -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                v-if="!isSelectMode && (item.word || item.audio)"
+                type="button"
+                class="p-2 text-slate-400 hover:text-emerald-300 rounded-xl hover:bg-dark-800/80 transition-colors"
+                title="Escuchar audio del par"
+                aria-label="Escuchar audio del par"
+                @click.stop="playPairAudio(item, { fallbackToPairLetters: true })"
+              >
+                <AppIcon name="lucide:volume-2" :size="16" />
+              </button>
+              <div class="text-slate-400 p-2 hover:text-white shrink-0">
+                <AppIcon
+                  :name="isSelectMode ? (selectedPairIds.has(item.id) ? 'lucide:check-circle-2' : 'lucide:circle') : 'lucide:chevron-right'"
+                  :size="18"
+                  :class-name="isSelectMode && selectedPairIds.has(item.id) ? 'text-green-400' : ''"
+                />
+              </div>
             </div>
           </div>
 

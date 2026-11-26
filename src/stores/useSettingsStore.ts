@@ -15,6 +15,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const srsSettings = ref<SRSSettings>({ ...DEFAULT_SRS_SETTINGS })
   const practiceOnlyCompleted = ref(true) // Solo practicar pares que ya tienen palabra configurada
   const reversePractice = ref(false) // Ver imagen/palabra primero y adivinar el par
+  const autoPlayAudio = ref(true) // Reproducir audio (TTS o clip propio) automáticamente al abrir la tarjeta
   const bldMemoOrder = ref<'edges_first' | 'corners_first'>('edges_first') // Orden de memorización y trazado 3BLD
   const googleClientId = ref<string>(defaultClientId)
   
@@ -92,6 +93,11 @@ export const useSettingsStore = defineStore('settings', () => {
       const rev = await db.settings.get('reverse_practice')
       if (rev !== undefined) {
         reversePractice.value = rev.value
+      }
+
+      const autoAudio = await db.settings.get('auto_play_audio')
+      if (autoAudio !== undefined) {
+        autoPlayAudio.value = Boolean(autoAudio.value)
       }
 
       const memoOrder = await db.settings.get('bld_memo_order')
@@ -182,6 +188,11 @@ export const useSettingsStore = defineStore('settings', () => {
   async function setReversePractice(val: boolean) {
     reversePractice.value = val
     await db.settings.put({ key: 'reverse_practice', value: val })
+  }
+
+  async function setAutoPlayAudio(val: boolean) {
+    autoPlayAudio.value = val
+    await db.settings.put({ key: 'auto_play_audio', value: val })
   }
 
   async function setBldMemoOrder(order: 'edges_first' | 'corners_first') {
@@ -405,6 +416,7 @@ export const useSettingsStore = defineStore('settings', () => {
     srsSettings,
     practiceOnlyCompleted,
     reversePractice,
+    autoPlayAudio,
     bldMemoOrder,
     googleClientId,
     enableCardGestures,
@@ -421,6 +433,7 @@ export const useSettingsStore = defineStore('settings', () => {
     saveSRSSettings,
     setPracticeOnlyCompleted,
     setReversePractice,
+    setAutoPlayAudio,
     setBldMemoOrder,
     setEnableCardGestures,
     setAllowSwipeBeforeFlip,

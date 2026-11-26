@@ -87,11 +87,11 @@ export class RubikBldDatabase extends Dexie {
 
     await this.pairs.bulkPut(allMerged)
 
-    // Eliminar pares obsoletos solo si no tienen contenido mnemotécnico personalizado (palabra, imagen o notas)
+    // Eliminar pares obsoletos solo si no tienen contenido mnemotécnico personalizado (palabra, imagen, audio o notas)
     // o si son identificadores antiguos con prefijo legacy ('corner:' o 'edge:')
     const validIds = new Set(allMerged.map(p => p.id))
     const obsoletePairIds = existingPairsList
-      .filter(p => !validIds.has(p.id) && !p.word && !p.image && !p.notes)
+      .filter(p => !validIds.has(p.id) && !p.word && !p.image && !p.notes && !p.audio)
       .map(p => p.id)
     if (obsoletePairIds.length > 0) {
       await this.pairs.bulkDelete(obsoletePairIds)

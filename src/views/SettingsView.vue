@@ -566,6 +566,19 @@ function openGithubUrl(url: string) {
             />
           </div>
 
+          <!-- Toggle Audio Automático -->
+          <div class="pt-3 border-t border-dark-800">
+            <AppSwitch
+              v-model="settingsStore.autoPlayAudio"
+              label="Reproducir audio automáticamente"
+              description="Escuchar cómo suena el par (voz generada o audio propio) al abrir cada tarjeta"
+              @change="(val: boolean) => {
+                settingsStore.setAutoPlayAudio(val)
+                showSuccessToast(val ? 'Audio automático activado' : 'Audio automático desactivado', val ? 'El audio sonará al abrir cada tarjeta' : 'Solo sonará cuando pulses el botón de altavoz')
+              }"
+            />
+          </div>
+
           <!-- Orden de Memorización 3BLD -->
           <div class="pt-3 border-t border-dark-800">
             <div class="flex items-center justify-between mb-1.5">

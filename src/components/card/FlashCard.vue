@@ -5,6 +5,7 @@ import type { SRSCard, ReviewRating } from '@/models/card'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useDeviceTilt, type TiltDirection } from '@/composables/useDeviceTilt'
+import { playPairAudio, stopPairAudio } from '@/services/audioService'
 
 const props = withDefaults(
   defineProps<{
@@ -12,6 +13,7 @@ const props = withDefaults(
     card: SRSCard
     isFlipped: boolean
     reverseMode?: boolean
+    autoPlayAudio?: boolean
     enableGestures?: boolean
     allowSwipeBeforeFlip?: boolean
     sensitivity?: 'normal' | 'high' | 'low'
@@ -26,6 +28,7 @@ const props = withDefaults(
   }>(),
   {
     reverseMode: false,
+    autoPlayAudio: true,
     enableGestures: true,
     allowSwipeBeforeFlip: true,
     sensitivity: 'normal',
@@ -62,6 +65,9 @@ watch(
       // de 280ms para evitar que el toque de volteo dispare el latigazo por error.
       tilt.calibrate()
       tilt.lockUntilNeutral(280)
+      if (!props.reverseMode && props.autoPlayAudio) {
+        playPairAudio(props.pair)
+      }
     }
   },
   { immediate: true },
@@ -111,6 +117,11 @@ watch(
     hasFlippedOnce.value = props.isFlipped
     tilt.calibrate()
     tilt.lockUntilNeutral(400)
+    if (props.reverseMode && props.autoPlayAudio) {
+      playPairAudio(props.pair)
+    } else {
+      stopPairAudio()
+    }
   },
 )
 
@@ -460,9 +471,15 @@ function onKeyDown(e: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeyDown))
+onMounted(() => {
+  window.addEventListener('keydown', onKeyDown)
+  if (props.reverseMode && props.autoPlayAudio) {
+    playPairAudio(props.pair)
+  }
+})
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeyDown)
+  stopPairAudio()
   if (rafId) {
     cancelAnimationFrame(rafId)
     rafId = null
@@ -652,8 +669,20 @@ onUnmounted(() => {
               <div v-if="pair.image" class="w-40 h-40 rounded-2xl overflow-hidden mb-3 border border-dark-700">
                 <img :src="pair.image" class="w-full h-full object-cover" loading="eager" />
               </div>
-              <div class="text-3xl font-extrabold text-green-300">
-                {{ pair.word || 'Sin palabra asignada' }}
+              <div class="flex items-center justify-center gap-2">
+                <div class="text-3xl font-extrabold text-green-300">
+                  {{ pair.word || 'Sin palabra asignada' }}
+                </div>
+                <button
+                  type="button"
+                  class="p-2 text-slate-300 hover:text-emerald-300 bg-dark-800/80 hover:bg-dark-800 border border-dark-700 rounded-xl transition-colors pointer-events-auto"
+                  title="Escuchar audio del par"
+                  aria-label="Escuchar audio del par"
+                  @pointerdown.stop
+                  @click.stop="playPairAudio(pair, { fallbackToPairLetters: true })"
+                >
+                  <AppIcon name="lucide:volume-2" :size="18" />
+                </button>
               </div>
               <p class="text-xs text-slate-500 mt-4 tracking-wider uppercase">
                 ¿Cuál es el par de letras?
@@ -682,15 +711,27 @@ onUnmounted(() => {
               {{ pair.pair }}
             </span>
 
-            <button
-              type="button"
-              class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-dark-800 transition-colors pointer-events-auto"
-              title="Editar palabra o imagen"
-              @pointerdown.stop
-              @click.stop="emit('edit', pair)"
-            >
-              <AppIcon name="lucide:pencil" :size="16" />
-            </button>
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                class="p-1.5 text-slate-400 hover:text-emerald-300 rounded-lg hover:bg-dark-800 transition-colors pointer-events-auto"
+                title="Escuchar audio del par"
+                aria-label="Escuchar audio del par"
+                @pointerdown.stop
+                @click.stop="playPairAudio(pair, { fallbackToPairLetters: true })"
+              >
+                <AppIcon name="lucide:volume-2" :size="16" />
+              </button>
+              <button
+                type="button"
+                class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-dark-800 transition-colors pointer-events-auto"
+                title="Editar palabra o imagen"
+                @pointerdown.stop
+                @click.stop="emit('edit', pair)"
+              >
+                <AppIcon name="lucide:pencil" :size="16" />
+              </button>
+            </div>
           </div>
 
           <!-- Center Content (Back) -->

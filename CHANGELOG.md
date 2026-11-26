@@ -1,5 +1,8 @@
 # 📋 Historial de Cambios (Changelog)
 
+## [0.24.0] - 2026-11-26
+- 🚀 feat(audio): añadir audio tts, grabacion propia y auto-reproduccion en pares
+
 ## [0.23.2] - 2026-11-11
 - 🐛 fix(auth): renovar sesion de google drive bajo demanda sin popups
 

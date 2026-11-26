@@ -8,6 +8,8 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import ImagePicker from '@/components/card/ImagePicker.vue'
+import AudioPicker from '@/components/card/AudioPicker.vue'
+import { playPairAudio, stopPairAudio } from '@/services/audioService'
 import { usePairsStore } from '@/stores/usePairsStore'
 import { useReviewStore } from '@/stores/useReviewStore'
 import { useSettingsStore } from '@/stores/useSettingsStore'
@@ -46,6 +48,7 @@ const currentView = ref<'detail' | 'srs'>('detail')
 // Estado de Mnemotecnia
 const word = ref('')
 const image = ref<string | undefined>(undefined)
+const audio = ref<string | undefined>(undefined)
 const notes = ref('')
 const isSaving = ref(false)
 
@@ -129,15 +132,30 @@ watch(
     if (item) {
       word.value = item.word || ''
       image.value = item.image
+      audio.value = item.audio
       notes.value = item.notes || ''
       currentView.value = 'detail'
       loadSRSData()
     } else {
+      audio.value = undefined
       srsCard.value = null
       reviewLogs.value = []
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => [props.modelValue, props.pairItem] as const,
+  ([open, item]) => {
+    if (open && item) {
+      if (settingsStore.autoPlayAudio && (item.audio || item.word?.trim())) {
+        playPairAudio(item)
+      }
+    } else if (!open) {
+      stopPairAudio()
+    }
+  },
 )
 
 // Helpers de formateo
@@ -501,6 +519,7 @@ async function onSave() {
     await pairsStore.updatePair(props.pairItem.id, {
       word: word.value,
       image: image.value,
+      audio: audio.value,
       notes: notes.value,
     })
 
@@ -586,6 +605,13 @@ async function onSave() {
           clearable
           autofocus
           @enter="onSave"
+        />
+
+        <!-- Audio / Pronunciación -->
+        <AudioPicker
+          v-model="audio"
+          :word="word"
+          :pair="pairItem.pair"
         />
 
         <!-- Imagen -->

@@ -70,6 +70,7 @@ export const usePairsStore = defineStore('pairs', () => {
     const total = activeList.length
     const completed = activeList.filter(p => p.word.trim().length > 0).length
     const withImage = activeList.filter(p => !!p.image).length
+    const withAudio = activeList.filter(p => !!p.audio).length
     const percentage = total > 0 ? Math.round((completed / total) * 100) : 0
 
     const bothCount = activeList.filter(p => p.usage === 'both').length
@@ -82,6 +83,7 @@ export const usePairsStore = defineStore('pairs', () => {
       total,
       completed,
       withImage,
+      withAudio,
       percentage,
       bothCount,
       cornerOnlyCount,
@@ -156,7 +158,7 @@ export const usePairsStore = defineStore('pairs', () => {
 
   async function updatePair(
     id: string,
-    data: { word: string; image?: string; notes?: string; isArchived?: boolean },
+    data: { word: string; image?: string; audio?: string; notes?: string; isArchived?: boolean },
   ) {
     const idx = pairs.value.findIndex(p => p.id === id)
     if (idx === -1) return
@@ -165,6 +167,7 @@ export const usePairsStore = defineStore('pairs', () => {
       ...pairs.value[idx],
       word: data.word.trim(),
       image: data.image,
+      audio: data.audio,
       notes: data.notes?.trim() || '',
       isArchived: data.isArchived !== undefined ? data.isArchived : (pairs.value[idx].isArchived ?? false),
       updatedAt: Date.now(),

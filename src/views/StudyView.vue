@@ -11,7 +11,8 @@ import RatingButtons from '@/components/card/RatingButtons.vue'
 import CardGestureHelpModal from '@/components/card/CardGestureHelpModal.vue'
 import PairEditModal from '@/components/matrix/PairEditModal.vue'
 import RubikLoader from '@/components/RubikLoader.vue'
-import { showSuccessToast } from '@/utils/alerts'
+import { showSuccessToast, showInfoToast } from '@/utils/alerts'
+import { stopPairAudio } from '@/services/audioService'
 
 const reviewStore = useReviewStore()
 const settingsStore = useSettingsStore()
@@ -78,6 +79,17 @@ async function onRefreshSession() {
   await reviewStore.loadReviewSession()
   showSuccessToast('Sesión actualizada', 'Se verificó la cola de repaso')
 }
+
+async function toggleAutoPlayAudio() {
+  const next = !settingsStore.autoPlayAudio
+  await settingsStore.setAutoPlayAudio(next)
+  if (!next) {
+    stopPairAudio()
+    showInfoToast('Audio automático desactivado', 'Solo sonará al pulsar el botón de altavoz')
+  } else {
+    showSuccessToast('Audio automático activado', 'El audio sonará al abrir cada tarjeta')
+  }
+}
 </script>
 
 <template>
@@ -140,6 +152,22 @@ async function onRefreshSession() {
         <button
           type="button"
           :class="[
+            'text-xs flex items-center justify-center gap-1 font-medium p-1.5 sm:px-2.5 sm:py-1 rounded-xl active:scale-95 transition-all border',
+            settingsStore.autoPlayAudio
+              ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20'
+              : 'text-slate-400 bg-dark-900 border-dark-700/80 hover:text-slate-200 hover:bg-dark-800',
+          ]"
+          :title="settingsStore.autoPlayAudio ? 'Audio automático activado (Clic para desactivar)' : 'Audio automático desactivado (Clic para activar)'"
+          :aria-label="settingsStore.autoPlayAudio ? 'Audio automático activado' : 'Audio automático desactivado'"
+          @click="toggleAutoPlayAudio"
+        >
+          <AppIcon :name="settingsStore.autoPlayAudio ? 'lucide:volume-2' : 'lucide:volume-x'" :size="15" />
+          <span class="hidden sm:inline">{{ settingsStore.autoPlayAudio ? 'Audio: Auto' : 'Audio: Off' }}</span>
+        </button>
+
+        <button
+          type="button"
+          :class="[
             'text-xs flex items-center justify-center gap-1 font-medium p-1.5 sm:px-2.5 sm:py-1 rounded-xl active:scale-95 transition-all',
             settingsStore.enableTiltGestures
               ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20'
@@ -183,6 +211,7 @@ async function onRefreshSession() {
               :card="reviewStore.currentCard!"
               :is-flipped="reviewStore.isFlipped"
               :reverse-mode="settingsStore.reversePractice"
+              :auto-play-audio="settingsStore.autoPlayAudio"
               :enable-gestures="settingsStore.enableCardGestures"
               :allow-swipe-before-flip="settingsStore.allowSwipeBeforeFlip"
               :sensitivity="settingsStore.gestureSensitivity"
