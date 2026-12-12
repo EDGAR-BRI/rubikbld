@@ -89,33 +89,49 @@ async function handleSyncPairs() {
 }
 
 async function handleArchiveOutsidePairs() {
-  const count = pairsStore.pairsOutsideScheme.length
+  const count = pairsStore.activePairsOutsideScheme.length
   if (count === 0) return
   const letters = pairsStore.outsideSchemeLetters.join(', ')
+  const lettersHint = letters ? ` (letras: ${letters})` : ''
   const res = await showConfirm(
-    `¿Archivar ${count} pares fuera de esquema?`,
-    `Estos pares (letras: ${letters}) se ocultarán de tus listas activas y no aparecerán en repasos.`,
-    `Sí, archivar ${count} pares`,
+    `¿Archivar ${count} ${count === 1 ? 'par' : 'pares'} fuera de esquema?`,
+    `Estos pares${lettersHint} se ocultarán de tus listas activas y no aparecerán en repasos.`,
+    `Sí, archivar ${count} ${count === 1 ? 'par' : 'pares'}`,
     'Cancelar',
   )
   if (!res.isConfirmed) return
   await pairsStore.archiveAllOutsideScheme()
-  showSuccessToast('Pares archivados', `Se archivaron ${count} pares correctamente`)
+  showSuccessToast('Pares archivados', `Se archivaron ${count} ${count === 1 ? 'par' : 'pares'} correctamente`)
 }
 
 async function handleDeleteOutsidePairs() {
-  const count = pairsStore.pairsOutsideScheme.length
+  const count = pairsStore.activePairsOutsideScheme.length
   if (count === 0) return
   const letters = pairsStore.outsideSchemeLetters.join(', ')
+  const lettersHint = letters ? ` (letras: ${letters})` : ''
   const res = await showConfirm(
-    `¿Eliminar definitivamente ${count} pares fuera de esquema?`,
-    `Se borrarán permanentemente estos ${count} pares (letras: ${letters}) y sus tarjetas. Esta acción no se puede revertir.`,
+    `¿Eliminar definitivamente ${count} ${count === 1 ? 'par' : 'pares'} fuera de esquema?`,
+    `Se borrarán permanentemente estos ${count} ${count === 1 ? 'par' : 'pares'}${lettersHint} y sus tarjetas. Esta acción no se puede revertir.`,
     `Sí, eliminar definitivamente`,
     'Cancelar',
   )
   if (!res.isConfirmed) return
-  await pairsStore.deleteAllOutsideScheme()
-  showSuccessToast('Pares eliminados', `Se eliminaron ${count} pares del sistema`)
+  await pairsStore.deleteActiveOutsideScheme()
+  showSuccessToast('Pares eliminados', `Se eliminaron ${count} ${count === 1 ? 'par' : 'pares'} del sistema`)
+}
+
+async function handleDeleteArchivedOutsidePairs() {
+  const count = pairsStore.archivedPairsOutsideScheme.length
+  if (count === 0) return
+  const res = await showConfirm(
+    `¿Eliminar ${count} ${count === 1 ? 'par archivado' : 'pares archivados'} fuera de esquema?`,
+    `Se borrarán permanentemente ${count === 1 ? 'este par archivado' : `estos ${count} pares archivados`} que no pertenecen al esquema actual y sus tarjetas SRS. Esta acción no se puede revertir.`,
+    `Sí, eliminar definitivamente`,
+    'Cancelar',
+  )
+  if (!res.isConfirmed) return
+  await pairsStore.deleteArchivedOutsideScheme()
+  showSuccessToast('Pares eliminados', `Se eliminaron ${count} ${count === 1 ? 'par archivado' : 'pares archivados'} del sistema`)
 }
 
 async function handleResetAllMemorization() {
@@ -1005,22 +1021,32 @@ function openGithubUrl(url: string) {
             </div>
           </div>
 
-          <!-- Si hay pares fuera de esquema -->
+          <!-- Si hay pares activos fuera de esquema -->
           <div
-            v-if="pairsStore.pairsOutsideScheme.length > 0"
+            v-if="pairsStore.activePairsOutsideScheme.length > 0"
             class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col gap-2"
           >
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-amber-300 flex items-center gap-1.5">
                 <AppIcon name="lucide:alert-triangle" :size="14" />
-                <span>{{ pairsStore.pairsOutsideScheme.length }} pares fuera de esquema</span>
+                <span>
+                  {{ pairsStore.activePairsOutsideScheme.length === 1 ? '1 par fuera de esquema' : `${pairsStore.activePairsOutsideScheme.length} pares fuera de esquema` }}
+                </span>
               </span>
-              <span class="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded">
+              <span
+                v-if="pairsStore.outsideSchemeLetters.length > 0"
+                class="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded"
+              >
                 {{ pairsStore.outsideSchemeLetters.join(', ') }}
               </span>
             </div>
             <p class="text-[11px] text-amber-300/80 leading-relaxed">
-              Estos pares contienen letras que ya no forman parte de tu cubo. Puedes archivarlos para ocultarlos o borrarlos definitivamente.
+              <template v-if="pairsStore.outsideSchemeLetters.length > 0">
+                Estos pares contienen letras que ya no forman parte de tu cubo. Puedes archivarlos para ocultarlos o borrarlos definitivamente.
+              </template>
+              <template v-else>
+                Estos pares son incompatibles con los buffers o la distribución de tu esquema actual. Puedes archivarlos para ocultarlos o borrarlos definitivamente.
+              </template>
             </p>
             <div class="grid grid-cols-2 gap-2 pt-1">
               <button
@@ -1029,7 +1055,7 @@ function openGithubUrl(url: string) {
                 @click="handleArchiveOutsidePairs"
               >
                 <AppIcon name="lucide:archive" :size="13" />
-                <span>Archivar ({{ pairsStore.pairsOutsideScheme.length }})</span>
+                <span>Archivar ({{ pairsStore.activePairsOutsideScheme.length }})</span>
               </button>
               <button
                 type="button"
@@ -1037,9 +1063,30 @@ function openGithubUrl(url: string) {
                 @click="handleDeleteOutsidePairs"
               >
                 <AppIcon name="lucide:trash-2" :size="13" />
-                <span>Eliminar ({{ pairsStore.pairsOutsideScheme.length }})</span>
+                <span>Eliminar ({{ pairsStore.activePairsOutsideScheme.length }})</span>
               </button>
             </div>
+          </div>
+
+          <!-- Si solo quedan pares fuera de esquema ya archivados -->
+          <div
+            v-else-if="pairsStore.archivedPairsOutsideScheme.length > 0"
+            class="p-2.5 rounded-xl bg-dark-950/60 border border-dark-800 text-[11px] text-slate-400 flex items-center justify-between gap-2"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <AppIcon name="lucide:check-circle-2" :size="14" class-name="text-green-400 shrink-0" />
+              <span>
+                Todos tus pares activos coinciden con el esquema actual ({{ pairsStore.archivedPairsOutsideScheme.length }} fuera de esquema archivado{{ pairsStore.archivedPairsOutsideScheme.length === 1 ? '' : 's' }}).
+              </span>
+            </div>
+            <button
+              type="button"
+              class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/25 text-[11px] flex items-center gap-1 shrink-0 transition-all cursor-pointer"
+              @click="handleDeleteArchivedOutsidePairs"
+            >
+              <AppIcon name="lucide:trash-2" :size="12" />
+              <span>Eliminar ({{ pairsStore.archivedPairsOutsideScheme.length }})</span>
+            </button>
           </div>
 
           <div v-else class="p-2.5 rounded-xl bg-dark-950/60 border border-dark-800 text-[11px] text-slate-400 flex items-center gap-2">

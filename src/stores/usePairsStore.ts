@@ -31,25 +31,53 @@ export const usePairsStore = defineStore('pairs', () => {
     }
   }
 
-  // Identificadores de pares que pertenecen al esquema actualmente activo
-  const validSchemePairIds = computed(() => {
-    if (!schemeStore.currentScheme?.stickers) return new Set<string>()
-    const valid = generateUnifiedPairs(schemeStore.currentScheme)
-    return new Set(valid.map(p => p.pair))
+  // Pares válidos del esquema actualmente activo
+  const validSchemePairs = computed(() => {
+    if (!schemeStore.currentScheme?.stickers) return []
+    return generateUnifiedPairs(schemeStore.currentScheme)
   })
 
-  // Lista de pares existentes que no pertenecen al esquema actual
+  // Identificadores de pares que pertenecen al esquema actualmente activo
+  const validSchemePairIds = computed(() => {
+    return new Set(validSchemePairs.value.map(p => p.pair))
+  })
+
+  // Letras válidas presentes en el esquema actualmente activo
+  const validSchemeLetters = computed(() => {
+    const set = new Set<string>()
+    for (const p of validSchemePairs.value) {
+      if (p.firstLetter) set.add(p.firstLetter)
+      if (p.secondLetter) set.add(p.secondLetter)
+    }
+    return set
+  })
+
+  // Lista de pares existentes que no pertenecen al esquema actual (incluye archivados)
   const pairsOutsideScheme = computed(() => {
     if (validSchemePairIds.value.size === 0) return []
     return pairs.value.filter(p => !validSchemePairIds.value.has(p.id))
   })
 
-  // Letras individuales presentes en pares fuera de esquema
+  // Pares fuera de esquema que siguen activos (no archivados)
+  const activePairsOutsideScheme = computed(() => {
+    return pairsOutsideScheme.value.filter(p => !p.isArchived)
+  })
+
+  // Pares fuera de esquema que ya están archivados
+  const archivedPairsOutsideScheme = computed(() => {
+    return pairsOutsideScheme.value.filter(p => !!p.isArchived)
+  })
+
+  // Letras individuales ausentes del esquema en pares fuera de esquema activos
   const outsideSchemeLetters = computed(() => {
     const set = new Set<string>()
-    for (const p of pairsOutsideScheme.value) {
-      if (p.firstLetter) set.add(p.firstLetter)
-      if (p.secondLetter) set.add(p.secondLetter)
+    for (const p of activePairsOutsideScheme.value) {
+      if (p.firstLetter && !validSchemeLetters.value.has(p.firstLetter)) {
+        set.add(p.firstLetter)
+      }
+      if (p.secondLetter && !validSchemeLetters.value.has(p.secondLetter)) {
+        set.add(p.secondLetter)
+      }
     }
     return Array.from(set).sort()
   })
@@ -77,7 +105,10 @@ export const usePairsStore = defineStore('pairs', () => {
     const cornerOnlyCount = activeList.filter(p => p.usage === 'corner').length
     const edgeOnlyCount = activeList.filter(p => p.usage === 'edge').length
     const archivedCount = list.filter(p => !!p.isArchived).length
-    const outsideSchemeCount = list.filter(p => !validSchemePairIds.value.has(p.id)).length
+    const outsideSchemeCount =
+      validSchemePairIds.value.size > 0
+        ? activeList.filter(p => !validSchemePairIds.value.has(p.id)).length
+        : 0
 
     return {
       total,
@@ -228,14 +259,21 @@ export const usePairsStore = defineStore('pairs', () => {
   }
 
   async function archiveAllOutsideScheme() {
-    const ids = pairsOutsideScheme.value.map(p => p.id)
+    const ids = activePairsOutsideScheme.value.map(p => p.id)
     if (ids.length > 0) {
       await archivePairs(ids, true)
     }
   }
 
-  async function deleteAllOutsideScheme() {
-    const ids = pairsOutsideScheme.value.map(p => p.id)
+  async function deleteActiveOutsideScheme() {
+    const ids = activePairsOutsideScheme.value.map(p => p.id)
+    if (ids.length > 0) {
+      await deletePairs(ids)
+    }
+  }
+
+  async function deleteArchivedOutsideScheme() {
+    const ids = archivedPairsOutsideScheme.value.map(p => p.id)
     if (ids.length > 0) {
       await deletePairs(ids)
     }
@@ -257,6 +295,8 @@ export const usePairsStore = defineStore('pairs', () => {
     filteredPairs,
     validSchemePairIds,
     pairsOutsideScheme,
+    activePairsOutsideScheme,
+    archivedPairsOutsideScheme,
     outsideSchemeLetters,
     isPairOutsideScheme,
     loadPairs,
@@ -266,7 +306,8 @@ export const usePairsStore = defineStore('pairs', () => {
     deletePair,
     deletePairs,
     archiveAllOutsideScheme,
-    deleteAllOutsideScheme,
+    deleteActiveOutsideScheme,
+    deleteArchivedOutsideScheme,
     getPairById,
   }
 })

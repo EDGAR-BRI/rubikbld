@@ -582,9 +582,9 @@ async function onSave() {
           </div>
         </div>
 
-        <!-- Alerta si el par no pertenece al esquema actual -->
+        <!-- Alerta o nota informativa si el par no pertenece al esquema actual -->
         <div
-          v-if="isOutsideScheme"
+          v-if="isOutsideScheme && !isArchived"
           class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-200"
         >
           <AppIcon name="lucide:alert-triangle" :size="16" class-name="text-amber-400 shrink-0 mt-0.5" />
@@ -592,6 +592,18 @@ async function onSave() {
             <p class="font-bold text-amber-300">Este par no pertenece a tu esquema actual</p>
             <p class="text-[11px] text-amber-400/80 mt-0.5 leading-relaxed">
               Las letras de este par no están presentes en tu cubo o corresponden al buffer. Puedes archivarlo para ocultarlo o eliminarlo permanentemente.
+            </p>
+          </div>
+        </div>
+        <div
+          v-else-if="isOutsideScheme && isArchived"
+          class="p-3 rounded-2xl bg-dark-900/70 border border-dark-700/80 flex items-start gap-2.5 text-xs text-slate-300"
+        >
+          <AppIcon name="lucide:archive" :size="16" class-name="text-amber-400 shrink-0 mt-0.5" />
+          <div class="flex-1">
+            <p class="font-bold text-slate-200">Par fuera de esquema (archivado)</p>
+            <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+              Este par no pertenece a tu esquema actual y ya está archivado, por lo que no aparece en tus repasos SRS. Puedes conservarlo así o eliminarlo permanentemente.
             </p>
           </div>
         </div>

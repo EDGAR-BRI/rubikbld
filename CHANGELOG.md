@@ -1,5 +1,8 @@
 # 📋 Historial de Cambios (Changelog)
 
+## [0.24.1] - 2026-12-12
+- 🐛 fix(pairs): ocultar alerta de pares fuera de esquema archivados y filtrar letras faltantes
+
 ## [0.24.0] - 2026-11-26
 - 🚀 feat(audio): añadir audio tts, grabacion propia y auto-reproduccion en pares
 

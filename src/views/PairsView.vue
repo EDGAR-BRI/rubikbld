@@ -304,33 +304,35 @@ const statusFilters = computed(() => {
 })
 
 async function confirmArchiveOutside() {
-  const count = pairsStore.pairsOutsideScheme.length
+  const count = pairsStore.activePairsOutsideScheme.length
   if (count === 0) return
   const letters = pairsStore.outsideSchemeLetters.join(', ')
+  const lettersHint = letters ? ` (letras: ${letters})` : ''
   const res = await showConfirm(
-    `¿Archivar ${count} pares fuera de esquema?`,
-    `Estos pares (letras: ${letters}) se ocultarán de tu lista activa y no aparecerán en tus repasos SRS. Tus palabras e imágenes se conservarán.`,
-    `Sí, archivar ${count} pares`,
+    `¿Archivar ${count} ${count === 1 ? 'par' : 'pares'} fuera de esquema?`,
+    `Estos pares${lettersHint} se ocultarán de tu lista activa y no aparecerán en tus repasos SRS. Tus palabras e imágenes se conservarán.`,
+    `Sí, archivar ${count} ${count === 1 ? 'par' : 'pares'}`,
     'Cancelar',
   )
   if (!res.isConfirmed) return
   await pairsStore.archiveAllOutsideScheme()
-  showSuccessToast('Pares archivados', `Se archivaron ${count} pares correctamente`)
+  showSuccessToast('Pares archivados', `Se archivaron ${count} ${count === 1 ? 'par' : 'pares'} correctamente`)
 }
 
 async function confirmDeleteOutside() {
-  const count = pairsStore.pairsOutsideScheme.length
+  const count = pairsStore.activePairsOutsideScheme.length
   if (count === 0) return
   const letters = pairsStore.outsideSchemeLetters.join(', ')
+  const lettersHint = letters ? ` (letras: ${letters})` : ''
   const res = await showConfirm(
-    `¿Eliminar definitivamente ${count} pares fuera de esquema?`,
-    `Se borrarán permanentemente estos ${count} pares (letras: ${letters}), sus palabras y sus tarjetas SRS. Esta acción no se puede deshacer.`,
+    `¿Eliminar definitivamente ${count} ${count === 1 ? 'par' : 'pares'} fuera de esquema?`,
+    `Se borrarán permanentemente estos ${count} ${count === 1 ? 'par' : 'pares'}${lettersHint}, sus palabras y sus tarjetas SRS. Esta acción no se puede deshacer.`,
     `Sí, eliminar definitivamente`,
     'Cancelar',
   )
   if (!res.isConfirmed) return
-  await pairsStore.deleteAllOutsideScheme()
-  showSuccessToast('Pares eliminados', `Se eliminaron ${count} pares del sistema`)
+  await pairsStore.deleteActiveOutsideScheme()
+  showSuccessToast('Pares eliminados', `Se eliminaron ${count} ${count === 1 ? 'par' : 'pares'} del sistema`)
 }
 
 const showFilters = ref(false)
@@ -681,9 +683,9 @@ function onListScroll(event: Event) {
             <span>Borrar búsqueda</span>
           </button>
         </div>
-        <!-- Banner de alerta si hay pares que no pertenecen al esquema actual -->
+        <!-- Banner de alerta si hay pares activos que no pertenecen al esquema actual -->
         <div
-          v-if="pairsStore.pairsOutsideScheme.length > 0 && pairsStore.filterStatus !== 'archived'"
+          v-if="pairsStore.activePairsOutsideScheme.length > 0 && pairsStore.filterStatus !== 'archived'"
           class="max-w-lg md:max-w-6xl mx-auto w-full mb-3"
         >
           <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
@@ -694,14 +696,22 @@ function onListScroll(event: Event) {
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <h4 class="text-xs font-bold text-amber-200">
-                    {{ pairsStore.pairsOutsideScheme.length }} pares no pertenecen a tu esquema actual
+                    {{ pairsStore.activePairsOutsideScheme.length === 1 ? '1 par no pertenece a tu esquema actual' : `${pairsStore.activePairsOutsideScheme.length} pares no pertenecen a tu esquema actual` }}
                   </h4>
-                  <span class="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/30">
+                  <span
+                    v-if="pairsStore.outsideSchemeLetters.length > 0"
+                    class="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/30"
+                  >
                     Letras: {{ pairsStore.outsideSchemeLetters.join(', ') }}
                   </span>
                 </div>
                 <p class="text-[11px] text-amber-300/80 mt-1 leading-relaxed">
-                  Pares con letras que no existen en tus pegatinas del cubo (como {{ pairsStore.outsideSchemeLetters.slice(0, 3).join(', ') }}). Puedes archivarlos para ocultarlos o eliminarlos.
+                  <template v-if="pairsStore.outsideSchemeLetters.length > 0">
+                    Pares con letras que no existen en tus pegatinas del cubo (como {{ pairsStore.outsideSchemeLetters.slice(0, 3).join(', ') }}). Puedes archivarlos para ocultarlos o eliminarlos.
+                  </template>
+                  <template v-else>
+                    Pares incompatibles con los buffers o la distribución de tu esquema actual. Puedes archivarlos para ocultarlos o eliminarlos.
+                  </template>
                 </p>
               </div>
             </div>
@@ -713,7 +723,7 @@ function onListScroll(event: Event) {
                 @click="confirmArchiveOutside"
               >
                 <AppIcon name="lucide:archive" :size="13" />
-                <span>Archivar ({{ pairsStore.pairsOutsideScheme.length }})</span>
+                <span>Archivar ({{ pairsStore.activePairsOutsideScheme.length }})</span>
               </button>
 
               <button
@@ -722,7 +732,7 @@ function onListScroll(event: Event) {
                 @click="confirmDeleteOutside"
               >
                 <AppIcon name="lucide:trash-2" :size="13" />
-                <span>Eliminar ({{ pairsStore.pairsOutsideScheme.length }})</span>
+                <span>Eliminar ({{ pairsStore.activePairsOutsideScheme.length }})</span>
               </button>
             </div>
           </div>
